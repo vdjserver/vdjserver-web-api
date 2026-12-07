@@ -1724,7 +1724,7 @@ ProjectController.importMetadata = async function(request, response) {
     for (let i = 0; i < samples.length; i++) {
         let entry = samples[i];
         if (entry['sample']['vdjserver_uuid']) delete entry['sample']['vdjserver_uuid']; // old schema
-        let object = await tapisIO.createMetadataForProject(projectUuid, 'sample_processing', { "value": entry['sample'] })
+        let object = await tapisIO.createMetadataForProject(projectUuid, 'sample_processing', { "value": entry['sample'] }, 'sample_processing_id')
             .catch(function(error) {
                 msg = config.log.error(context, 'project: ' + projectUuid + ', error: ' + error);
                 webhookIO.postToSlack(msg);            
@@ -2747,7 +2747,7 @@ ProjectController.importTable = async function(request, response) {
             // insert the samples
             let created_samples = [];
             for (let i in new_samples) {
-                let cs = await tapisIO.createMetadataForProject(projectUuid, tableName, { value: new_samples[i] })
+                let cs = await tapisIO.createMetadataForProject(projectUuid, tableName, { value: new_samples[i] }, 'sample_processing_id')
                     .catch(function(error) {
                         msg = config.log.error(context, 'tapisIO.createMetadataForProject, error: ' + error);
                     });
@@ -3005,6 +3005,13 @@ ProjectController.exportTable = async function(request, response) {
         return apiResponseController.sendError(msg, 500, response);
     }
 
+    function sanitizeTSVCell(value) {
+      if (typeof value !== 'string') {
+        return value ?? '';
+      }
+      return value.replace(/\p{Cc}+/gu, ' ').trim();
+    }
+
     var tsvData = '';
     if (tableName == 'subject') {
         // determine columns to be exported from the schema
@@ -3056,10 +3063,10 @@ ProjectController.exportTable = async function(request, response) {
                 } else if (prop in value) {
                     if (schema.is_ontology(prop)) {
                         if (value[prop]['id'] != null) {
-                            tsvData += value[prop]['id'];
+                            tsvData += sanitizeTSVCell(value[prop]['id']);
                         }
                     } else if (value[prop] != null) {
-                        tsvData += value[prop];
+                        tsvData += sanitizeTSVCell(value[prop]);
                     }
                 }
                 first = false;
@@ -3080,10 +3087,10 @@ ProjectController.exportTable = async function(request, response) {
                         if (prop in diag) {
                             if (diagnosisSchema.is_ontology(prop)) {
                                 if (diag[prop]['id'] != null) {
-                                    tsvData += diag[prop]['id'];
+                                    tsvData += sanitizeTSVCell(diag[prop]['id']);
                                 }
                             } else if (diag[prop] != null) {
-                                tsvData += diag[prop];
+                                tsvData += sanitizeTSVCell(diag[prop]);
                             }
                         }
                     }
@@ -3172,7 +3179,7 @@ ProjectController.exportTable = async function(request, response) {
                 //initialize for each sample
                 tsvData += value['repertoire_id'];
                 tsvData += '\t';
-                tsvData += value['subject']['subject_id'];
+                tsvData += sanitizeTSVCell(value['subject']['subject_id']);
 
                 var sampleData = value['sample'][k];
 
@@ -3190,10 +3197,10 @@ ProjectController.exportTable = async function(request, response) {
                     if (schema.is_ontology(prop)){
                         //console.log(prop, sampleData[prop]);
                         if (sampleData[prop] && sampleData[prop]['id'] != null){
-                            tsvData += sampleData[prop]['id'];
+                            tsvData += sanitizeTSVCell(sampleData[prop]['id']);
                         }
                     }else if(sampleData[prop] != null){
-                        tsvData += sampleData[prop];
+                        tsvData += sanitizeTSVCell(sampleData[prop]);
                     }
                 }
 
@@ -3209,10 +3216,10 @@ ProjectController.exportTable = async function(request, response) {
                             tsvData += '\t';
                             if (pcrSchema.is_ontology(prop)){
                                 if(pcrTarget[prop] && pcrTarget[prop]['id'] != null){
-                                    tsvData += pcrTarget[prop]['id'];
+                                    tsvData += sanitizeTSVCell(pcrTarget[prop]['id']);
                                 }
                             }else if(pcrTarget[prop] != null){
-                                tsvData += pcrTarget[prop];
+                                tsvData += sanitizeTSVCell(pcrTarget[prop]);
                             }
                         }
                     }
@@ -3226,10 +3233,10 @@ ProjectController.exportTable = async function(request, response) {
                     tsvData += '\t';
                     if (sdSchema.is_ontology(prop)){
                         if (seqData[prop] && seqData[prop]['id'] != null){
-                            tsvData += seqData[prop]['id'];
+                            tsvData += sanitizeTSVCell(seqData[prop]['id']);
                         }
                     }else if (seqData[prop] != null){
-                        tsvData += seqData[prop];
+                        tsvData += sanitizeTSVCell(seqData[prop]);
                     }
                 }
 
