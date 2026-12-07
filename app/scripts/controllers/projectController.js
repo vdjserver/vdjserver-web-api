@@ -2647,9 +2647,10 @@ ProjectController.importTable = async function(request, response) {
             for (let idx = 0; idx <= max_pcr; ++idx) {
                 let hasData = checkFlatArray('pcr_target', dataRow, idx, pcr_columns);
                 if (!hasData) continue;
-                let pcr = sample['pcr_target'][0];
-                if (idx != 0) {
-                    pcr = pcrSchema.template();
+                let pcr = pcrSchema.template();
+                if (idx == 0) {
+                    sample['pcr_target'] = [ pcr ];
+                } else {
                     sample['pcr_target'].push(pcr);
                 }
                 for (let j in pcr_columns) {
