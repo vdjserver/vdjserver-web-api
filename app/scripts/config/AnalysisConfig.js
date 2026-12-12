@@ -113,9 +113,9 @@ var AnalysisConfig = {
         "igblast": {
             "vdjserver:name":"IgBlast",
             "activity": {
-              "igblast-ls6-0.12": {
+              "igblast-ls6-0.13": {
                   "vdjserver:app:name": "igblast-ls6",
-                  "vdjserver:app:version": "0.12",
+                  "vdjserver:app:version": "0.13",
                   "vdjserver:app:default": true
               }
             },
