@@ -443,11 +443,55 @@ AnalysisDocument.prototype.expand_archive_input = async function(project_metadat
                 let should_add = true;
                 if (! app['vdjserver:activity:inputs:complete']) {
                     // Is the entity associated with a Repertoire? If not, then add it
-                    // otherwise verify it is a selected repertoire for the activity
                     if (prov_output['value']['entity'][pe]['airr:Repertoire']) {
+                        // otherwise verify it is a selected repertoire for the activity
                         //console.log(JSON.stringify(this.entity['airr:Repertoire:' + prov_output['value']['entity'][pe]['airr:Repertoire']]));
-                        if (! this.entity['airr:Repertoire:' + prov_output['value']['entity'][pe]['airr:Repertoire']])
-                            should_add = false; // not a selected repertoire
+                        if (this.entity['airr:Repertoire:' + prov_output['value']['entity'][pe]['airr:Repertoire']])
+                            should_add = true; // a selected repertoire
+                        else {
+                            // or it may be a repertoire in a selected group
+                            let did_find = false;
+                            for (let group_entity_id in this.entity) {
+                                let ge = this.entity[group_entity_id];
+                                if (ge['vdjserver:type'] != 'app:inputs') continue;
+                                if (ge['airr:type'] != 'RepertoireGroup') continue;
+                                // if conditions are met, it must have uuid otherwise it is an error (unresolvable entity)
+                                if (! ge['vdjserver:uuid'])
+                                    return Promise.reject(new Error('Entity ' + group_entity_id + 'must have vdjserver:uuid to be expanded.'));
+
+                                // TODO: we are loading the current group definition
+                                let group_data = await tapisIO.getMetadataForProject(project_uuid, ge['vdjserver:uuid'])
+                                    .catch(function(error) {
+                                        return Promise.reject(error);
+                                    });
+                                if (group_data.length == 0)
+                                    return Promise.reject(new Error('Entity ' + group_entity_id + 'with vdjserver:uuid not found: ' + ge['vdjserver:uuid']));
+
+                                //config.log.info(context, 'checking group: ' + JSON.stringify(group_data));
+                                config.log.info(context, 'checking group: ' + group_entity_id);
+                                group_data = group_data[0]; // collapse the array
+                    
+                                // if RepertoireGroup then iterate over each Repertoire
+                                if (group_data['name'] != 'repertoire_group')
+                                    return Promise.reject(new Error('Entity ' + group_entity_id + ' has RepertoireGroup airr:type but vdjserver:uuid object is not tapis_name: repertoire_group.'));
+
+                                // it only needs to be found in one of the groups
+                                if (group_data['value'] && group_data['value']['repertoires']) {
+                                    for (let rep in group_data['value']['repertoires']) {
+                                        let rep_id = group_data['value']['repertoires'][rep]['repertoire_id'];
+
+                                        if (rep_id == prov_output['value']['entity'][pe]['airr:Repertoire']) {
+                                            did_find = true;
+                                            config.log.info(context, 'Previous analysis entity with repertoire: ' + rep_id + ' found in selected RepertoireGroup entity: ' + group_entity_id);
+                                            break;
+                                        }
+                                    }
+                                } // else we ignore empty groups
+                                if (did_find) break; // no reason to search the other groups if found repertoire
+                            }
+                            // not a repertoire in one of the selected groups
+                            if (!did_find) should_add = false;
+                        }
                     }
                 }
 
